@@ -221,6 +221,11 @@ interface Knock {
 
 const MAX_KNOCKS = 60
 
+/** Whether the visitor has touched the page yet. Browsers without the API get the benefit of the doubt. */
+function hasBeenTapped(): boolean {
+  return navigator.userActivation ? navigator.userActivation.hasBeenActive : true
+}
+
 /**
  * Plays a recorded throw: one knock for each time a die hit the table, a
  * wall, or another die, at the moment it happened and as hard as it happened.
@@ -295,7 +300,9 @@ export function playImpacts(knocks: Knock[], table: TableVoice): void {
   }
 
   // Phones with a vibration motor get the first hard landings in the hand as well.
-  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+  // Chrome refuses to vibrate before the first tap and logs an error each time,
+  // so the roll that plays as the page opens stays still.
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function' && hasBeenTapped()) {
     // The pattern alternates buzz and pause and has to open with a buzz, so it opens with an empty one.
     const pattern = [0]
     let clock = 0
