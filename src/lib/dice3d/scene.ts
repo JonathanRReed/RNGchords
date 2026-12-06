@@ -44,7 +44,6 @@ export interface DieSpec {
   /** 1 to 4: which of the theme's four die colours. */
   accent: number
   label: FaceLabel
-  /** What the other faces say. */
   others: FaceLabel[]
   /** Printed on the table where this die is meant to land. */
   mark: string
@@ -241,8 +240,6 @@ export class DiceScene {
     canvas.addEventListener('webglcontextlost', this.handleContextLost)
     canvas.addEventListener('webglcontextrestored', this.handleContextRestored)
   }
-
-  /* ---------- Public ---------- */
 
   setTheme(theme: TableLook): void {
     this.look = LOOKS[theme]
@@ -443,8 +440,6 @@ export class DiceScene {
     this.renderer.dispose()
   }
 
-  /* ---------- Layout ---------- */
-
   private arrange(layout: TrayLayout, count = this.dice.length): void {
     this.layout = layout
     this.tray = trayGeometry(count, layout)
@@ -525,8 +520,6 @@ export class DiceScene {
 
     return result.step
   }
-
-  /* ---------- Dice ---------- */
 
   private makeDie(spec: DieSpec, pose: Pose, face: number, angle: number): Die {
     const polyhedron = getPolyhedron(spec.sides)
@@ -668,8 +661,6 @@ export class DiceScene {
       die.ring.visible = this.kept.has(index)
     })
   }
-
-  /* ---------- Floor ---------- */
 
   private paintFloor(): void {
     const { floor, slots } = this.tray
@@ -839,8 +830,6 @@ export class DiceScene {
     this.floorTexture.needsUpdate = true
   }
 
-  /* ---------- Frames ---------- */
-
   private finishRecording(): void {
     if (!this.recording) {
       return
@@ -949,8 +938,6 @@ export class DiceScene {
       this.run()
     }
   }
-
-  /* ---------- Captions and pointer ---------- */
 
   private readonly projected = new Vector3()
 

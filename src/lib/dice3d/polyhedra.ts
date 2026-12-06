@@ -189,8 +189,6 @@ export function getPolyhedron(sides: number): Polyhedron {
   return polyhedron
 }
 
-/* ---------- Quaternions, as [x, y, z, w] ---------- */
-
 export type Quat = readonly [number, number, number, number]
 
 export function rotate(q: Quat, v: Vec3): Vec3 {
@@ -272,8 +270,6 @@ export function tiltFromFlat(polyhedron: Polyhedron, orientation: Quat): number 
 
   return 1 + lowest
 }
-
-/* ---------- Mesh: flat faces joined by narrow bevels ---------- */
 
 export interface DieMesh {
   positions: number[]
