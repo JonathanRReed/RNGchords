@@ -43,7 +43,6 @@ export interface StageDie {
   label: string
   /** What the die shows: the chord, or the piece of it this die decided. */
   face: FaceLabel
-  /** What its other faces say. */
   others: FaceLabel[]
   footer: string
   detail?: string
