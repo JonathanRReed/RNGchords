@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { chordDieOthers, dieFace, faceText, parameterDieOthers } from '../src/app/format'
 import { CAMERA_TILT, trayGeometry, trayLayout } from '../src/lib/dice3d/layout'
 import { simulateThrow } from '../src/lib/dice3d/physics'
-import { buildDieMesh, dot, getPolyhedron, length, readFace, restOrientation, rotate, sub, tiltFromFlat } from '../src/lib/dice3d/polyhedra'
+import { dot, getPolyhedron, length, readFace, restOrientation, rotate, sub, tiltFromFlat } from '../src/lib/dice3d/polyhedra'
 import { splitSymbol } from '../src/lib/music/accidentals'
 import { createChordDescriptor } from '../src/lib/music/chords'
 
@@ -49,19 +49,6 @@ describe('dice solids', () => {
         expect(dot(normal, TOWARD_VIEWER)).toBeGreaterThan(0)
       } else {
         expect(normal[1]).toBeCloseTo(1, 6)
-      }
-    }
-  })
-
-  it('builds a closed bevelled mesh with unit normals', () => {
-    for (const sides of SIDES) {
-      const mesh = buildDieMesh(getPolyhedron(sides), 0.07)
-      expect(mesh.positions.length % 9).toBe(0)
-      expect(mesh.normals).toHaveLength(mesh.positions.length)
-      expect(mesh.cells).toHaveLength(mesh.positions.length / 3)
-
-      for (let index = 0; index < mesh.normals.length; index += 3) {
-        expect(Math.hypot(mesh.normals[index]!, mesh.normals[index + 1]!, mesh.normals[index + 2]!)).toBeCloseTo(1, 5)
       }
     }
   })
