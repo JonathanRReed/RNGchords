@@ -146,9 +146,27 @@ export function DiceTable({ dice, roll, flip, playingIndex, keptSlots, onPress }
 
     const first = shownRoll.current === null
     const rolled = first || shownRoll.current !== roll.id
-    shownRoll.current = roll.id
-    scene.setDice(specs, rolled ? (first ? ALL(specs.length) : (roll.slots ?? ALL(specs.length))) : [], roll.quiet ? 'none' : flip)
+    const style = roll.quiet ? 'none' : flip
+    const updateDice = () => {
+      shownRoll.current = roll.id
+      scene.setDice(specs, rolled ? (first ? ALL(specs.length) : (roll.slots ?? ALL(specs.length))) : [], style)
+    }
+
     // `flip` is left out on purpose: it is read when a roll happens, and changing it alone should not re-throw.
+    if (first || !rolled || style === 'none') {
+      updateDice()
+      return
+    }
+
+    // Let the chord chart paint before simulating the throw and painting its dice.
+    let timer: number | undefined
+    const frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(updateDice, 0)
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      window.clearTimeout(timer)
+    }
   }, [ready, specs, roll])
 
   useEffect(() => {
@@ -161,7 +179,7 @@ export function DiceTable({ dice, roll, flip, playingIndex, keptSlots, onPress }
     if (ready) {
       sceneRef.current?.setKept(keptSlots)
     }
-  }, [ready, keptSlots, specs])
+  }, [ready, keptSlots])
 
   const soundedRoll = useRef(0)
 
