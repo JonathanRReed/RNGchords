@@ -177,6 +177,7 @@ export class DiceScene {
   private readonly floorTexture: CanvasTexture
   private readonly grain: CanvasTexture
   private readonly diceGroup = new Group()
+  private readonly bufferSize = new Vector2()
   private readonly raycaster = new Raycaster()
   private readonly readColor = makeColorReader()
   private readonly token: (name: string) => string
@@ -409,9 +410,13 @@ export class DiceScene {
   }
 
   setKept(indices: number[]): void {
+    if (indices.length === this.kept.size && indices.every((index) => this.kept.has(index))) {
+      return
+    }
+
     this.kept = new Set(indices)
     this.applyRings()
-    this.draw()
+    this.run()
   }
 
   hop(index: number): void {
@@ -444,8 +449,12 @@ export class DiceScene {
     this.layout = layout
     this.tray = trayGeometry(count, layout)
     this.height = Math.max(2, Math.round(this.width / layout.aspect))
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
-    this.renderer.setSize(this.width, this.height, false)
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2)
+    const size = this.renderer.getSize(this.bufferSize)
+
+    if (size.x !== this.width || size.y !== this.height || this.renderer.getPixelRatio() !== pixelRatio) {
+      this.renderer.setDrawingBufferSize(this.width, this.height, pixelRatio)
+    }
 
     const { camera, floor } = this.tray
     this.camera.aspect = this.width / this.height

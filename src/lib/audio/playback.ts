@@ -122,6 +122,7 @@ class PlaybackEngine {
   private reverb: Reverb | null = null
   private instrument: PlaybackInstrument | null = null
   private initialized = false
+  private playRequest = 0
 
   preload(): void {
     void this.loadTone()
@@ -202,7 +203,28 @@ class PlaybackEngine {
   }
 
   async play(progression: ProgressionResult, tempo: number, options: PlayOptions): Promise<number> {
+    const request = ++this.playRequest
     const tone = await this.ensureReady()
+
+    if (this.instrument !== options.instrument && !document.hidden) {
+      // Resume audio on the gesture, then let the Stop button paint before building the synth.
+      await new Promise<void>((resolve) => {
+        const frame = requestAnimationFrame(() => {
+          document.removeEventListener('visibilitychange', onVisibilityChange)
+          window.setTimeout(resolve, 0)
+        })
+        const onVisibilityChange = () => {
+          cancelAnimationFrame(frame)
+          resolve()
+        }
+        document.addEventListener('visibilitychange', onVisibilityChange, { once: true })
+      })
+    }
+
+    if (request !== this.playRequest) {
+      return 0
+    }
+
     const transport = tone.getTransport()
     const draw = tone.getDraw()
 
@@ -262,6 +284,8 @@ class PlaybackEngine {
   }
 
   stop(): void {
+    this.playRequest += 1
+
     if (!this.tone) {
       return
     }
