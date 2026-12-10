@@ -14,27 +14,27 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fontsource-variable/besley": "^5.3.0",
-    "@fontsource-variable/libre-franklin": "^5.3.0",
-    "@fontsource/atkinson-hyperlegible": "^5.3.0",
-    "@fontsource/opendyslexic": "^5.3.0",
+    "@fontsource-variable/besley": "^5.3.1",
+    "@fontsource-variable/libre-franklin": "^5.3.1",
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "@fontsource/opendyslexic": "^5.3.1",
     "@tonejs/midi": "^2.0.28",
-    "astro": "^7.4.13",
+    "astro": "^7.5.0",
     "cannon-es": "^0.20.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0",
-    "tone": "^15.1.22"
+    "tone": "^15.5.79"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@astrojs/react": "^7.1.9",
-    "@types/node": "^26.6.6",
-    "@types/react": "^19.3.0",
+    "@astrojs/react": "^7.1.10",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "typescript": "^6",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "smol-toml": ">=1.6.1",
