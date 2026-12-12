@@ -112,7 +112,14 @@ interface PlayOptions {
   onFinish?: () => void
 }
 
-type ToneModule = typeof import('tone')
+type ToneModule = typeof import('./tone-runtime')
+
+const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const
+
+function midiToNote(value: number): string {
+  const note = Math.round(value)
+  return `${NOTE_NAMES[((note % 12) + 12) % 12]}${Math.floor(note / 12) - 1}`
+}
 
 class PlaybackEngine {
   private tone: ToneModule | null = null
@@ -123,6 +130,12 @@ class PlaybackEngine {
   private instrument: PlaybackInstrument | null = null
   private initialized = false
   private playRequest = 0
+  private loopEnabled = false
+
+  setLoop(enabled: boolean): void {
+    this.loopEnabled = enabled
+    if (this.tone) this.tone.getTransport().loop = enabled
+  }
 
   preload(): void {
     void this.loadTone()
@@ -133,7 +146,7 @@ class PlaybackEngine {
       return Promise.resolve(this.tone)
     }
 
-    this.tonePromise ??= import('tone').then((tone) => {
+    this.tonePromise ??= import('./tone-runtime').then((tone) => {
       this.tone = tone
       return tone
     })
@@ -189,12 +202,12 @@ class PlaybackEngine {
   }
 
   /** Sounds a chord from the bottom up, each note a touch softer than the last. */
-  private strike(tone: ToneModule, chord: ChordDescriptor, seconds: number, time: number, velocity: number): void {
+  private strike(chord: ChordDescriptor, seconds: number, time: number, velocity: number): void {
     const voice = this.instrument ? VOICES[this.instrument] : null
 
     chord.midi.forEach((value, index) => {
       this.synth?.triggerAttackRelease(
-        tone.Frequency(value, 'midi').toNote(),
+        midiToNote(value),
         seconds,
         time + index * (voice?.strum ?? 0),
         velocity * (1 - index * 0.035),
@@ -204,6 +217,7 @@ class PlaybackEngine {
 
   async play(progression: ProgressionResult, tempo: number, options: PlayOptions): Promise<number> {
     const request = ++this.playRequest
+    this.loopEnabled = options.loop
     const tone = await this.ensureReady()
 
     if (this.instrument !== options.instrument && !document.hidden) {
@@ -235,8 +249,8 @@ class PlaybackEngine {
     }
 
     this.stop()
+    const run = this.playRequest
     transport.bpm.value = tempo
-    transport.loop = options.loop
 
     const secondsPerBeat = 60 / tempo
     let cursor = 0
@@ -245,26 +259,28 @@ class PlaybackEngine {
       const durationSeconds = chord.rhythmBeats * secondsPerBeat
       const attackTime = cursor
 
-      transport.scheduleOnce((time) => {
+      // A chord must still be on the timeline when the transport wraps back to beat one.
+      transport.schedule((time) => {
         draw.schedule(() => {
-          options.onChordStart?.(index)
+          if (run === this.playRequest) options.onChordStart?.(index)
         }, time)
-        this.strike(tone, chord, Math.max(0.12, durationSeconds * 0.82), time, 0.52)
+        this.strike(chord, Math.max(0.12, durationSeconds * 0.82), time, 0.52)
       }, attackTime)
 
       cursor += durationSeconds
     })
 
-    if (options.loop) {
-      transport.loopStart = 0
-      transport.loopEnd = cursor
-    } else {
-      transport.scheduleOnce((time) => {
-        draw.schedule(() => {
-          options.onFinish?.()
-        }, time)
-      }, cursor + 0.08)
-    }
+    transport.loopStart = 0
+    transport.loopEnd = cursor
+    transport.loop = this.loopEnabled
+    // This point is only reached when the loop is off, including after a mid-play toggle.
+    transport.scheduleOnce((time) => {
+      draw.schedule(() => {
+        if (run !== this.playRequest) return
+        this.stop()
+        options.onFinish?.()
+      }, time)
+    }, cursor + 0.08)
 
     transport.start('+0.08')
     return cursor
@@ -280,7 +296,7 @@ class PlaybackEngine {
     }
 
     this.synth.releaseAll()
-    this.strike(tone, chord, Math.max(0.3, chord.rhythmBeats * 0.5), tone.now() + 0.01, 0.5)
+    this.strike(chord, Math.max(0.3, chord.rhythmBeats * 0.5), tone.now() + 0.01, 0.5)
   }
 
   stop(): void {
@@ -316,4 +332,8 @@ export async function previewChord(chord: ChordDescriptor, instrument: PlaybackI
 
 export function stopPlayback(): void {
   engine.stop()
+}
+
+export function setPlaybackLoop(enabled: boolean): void {
+  engine.setLoop(enabled)
 }

@@ -47,13 +47,27 @@ export function useAppearance() {
   const scheme = appearance.colorMode === 'system' ? (systemDark ? 'dark' : 'light') : appearance.colorMode
 
   useEffect(() => {
+    if (!loaded) {
+      return
+    }
+
     const root = document.documentElement
-    root.dataset.theme = appearance.theme
-    root.dataset.scheme = scheme
-    root.dataset.font = appearance.font
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BROWSER_CHROME[scheme])
+    if (root.dataset.theme !== appearance.theme) {
+      root.dataset.theme = appearance.theme
+    }
+    if (root.dataset.scheme !== scheme) {
+      root.dataset.scheme = scheme
+    }
+    if (root.dataset.font !== appearance.font) {
+      root.dataset.font = appearance.font
+    }
+    const themeColor = BROWSER_CHROME[scheme]
+    const meta = document.querySelector('meta[name="theme-color"]')
+    if (meta && meta.getAttribute('content') !== themeColor) {
+      meta.setAttribute('content', themeColor)
+    }
     setSfxMuted(!appearance.sound)
-  }, [appearance, scheme])
+  }, [appearance, loaded, scheme])
 
   useEffect(() => {
     if (loaded) {

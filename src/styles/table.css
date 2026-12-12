@@ -8,53 +8,39 @@
 /* ---------- Tray ---------- */
 
 .tray {
-  position: relative;
-  isolation: isolate;
+  grid-area: tray;
   min-width: 0;
-  padding: var(--rail-w);
-  border-radius: calc(var(--r-panel) + 6px);
-  background: var(--tray-texture), var(--tray-bg);
-  box-shadow: var(--shadow);
+  padding: 8px;
+  border-radius: 18px;
   color: var(--tray-ink);
-}
-
-/* The rail: a ring cut out of a gradient, so each theme can be brass, gold, a hairline, or steel. */
-.tray::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  padding: var(--rail-w);
-  border-radius: inherit;
-  background: var(--tray-rail);
-  pointer-events: none;
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask:
-    linear-gradient(#000 0 0) content-box exclude,
-    linear-gradient(#000 0 0);
+  background: var(--graphite);
+  box-shadow: inset 0 2px 5px #0009, 0 2px 1px var(--glint);
 }
 
 /* ---------- The felt: where the 3D dice are drawn ---------- */
 
 .felt {
   position: relative;
-  aspect-ratio: 2.71;
-  border-radius: calc(var(--r-panel) + 6px - var(--rail-w)) calc(var(--r-panel) + 6px - var(--rail-w)) 0 0;
+  border-radius: 11px;
+  box-shadow: 0 0 0 2px #12161a, 0 2px 2px #ffffff50;
   background: var(--table);
   overflow: hidden;
 }
 
+.felt__surface {
+  position: relative;
+  aspect-ratio: 2.71;
+  overflow: hidden;
+}
+
 @media (max-width: 600px) {
-  .felt {
+  .felt__surface {
     aspect-ratio: 1.001;
   }
 }
 
 /* The cloth sits below the rail, so the rail casts a shadow onto it. */
-.felt::after {
+.felt__surface::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -88,60 +74,78 @@
   text-align: center;
 }
 
+/* Landing labels have their own track. A stray throw cannot cover another die. */
 .felt__tags {
-  position: absolute;
-  inset: 0;
+  display: flex;
+  flex-wrap: wrap;
   margin: 0;
   padding: 0;
   list-style: none;
-  pointer-events: none;
+  background: var(--table-deep);
 }
 
-/* A caption under each die once it has come to rest. */
 .die-tag {
-  position: absolute;
+  flex: 1 1 68px;
+  min-width: 0;
+  border-left: 1px solid #ffffff20;
   visibility: hidden;
   opacity: 0;
-  transform: translate(-50%, 2px);
-  transition:
-    opacity 0.22s,
-    transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2),
-    visibility 0s 0.22s;
 }
 
 .die-tag[data-shown] {
   visibility: visible;
   opacity: 1;
-  transform: translate(-50%, 0);
-  transition:
-    opacity 0.22s,
-    transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  transition: opacity 120ms;
 }
 
 .die-tag__hit {
-  display: grid;
-  justify-items: center;
-  margin: 0;
-  padding: 1px 8px 2px;
+  display: flex;
+  height: 100%;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 4px;
   border: 0;
-  border-radius: 8px;
   background: none;
   color: var(--tray-ink);
-  font: inherit;
   line-height: 1.2;
   text-align: center;
-  text-shadow: 0 1px 3px oklch(0 0 0 / 0.75);
-  white-space: nowrap;
-  pointer-events: auto;
+  overflow-wrap: anywhere;
 }
 
-button.die-tag__hit:hover {
-  background: oklch(0 0 0 / 0.28);
+.die-tag__hit:focus-visible {
+  outline-offset: -3px;
+}
+
+.die-tag__hit:not(button) {
+  flex-direction: column;
+  gap: 3px;
+}
+
+.die-tag__index {
+  font-size: 0.75rem;
+  font-weight: 850;
+  color: var(--channel);
+}
+
+button.die-tag__hit:hover,
+.die-tag[data-playing] {
+  background: #ffffff22;
+}
+
+@media (pointer: coarse) {
+  button.die-tag__hit { min-height: 44px; }
+}
+
+@media (max-width: 600px) {
+  .die-tag { flex-basis: 25%; }
+  .felt__tags[data-advanced] .die-tag { flex-basis: 33%; }
 }
 
 .die-tag__name {
-  font-family: var(--font-display);
-  font-size: clamp(0.9rem, 1.5vw, 1.1rem);
+  font-family: var(--font-body);
+  font-size: clamp(0.86rem, 1.4vw, 1.04rem);
   font-weight: 650;
 }
 
@@ -173,7 +177,6 @@ html[data-theme='glass'] .die-tag__name {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .die-tag,
   .die-tag[data-shown],
   .felt__canvas {
     transition: none;
@@ -182,234 +185,144 @@ html[data-theme='glass'] .die-tag__name {
 
 /* ---------- The rail under the felt: key, count, and the roll ---------- */
 
-.tray__rail {
-  position: relative;
-  z-index: 1;
+.tray__rail,
+.tray__key,
+.tray__actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 10px 18px;
-  padding: 12px 14px 12px 16px;
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.07);
+  gap: 10px;
 }
 
-.tray__key {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.tray__rail {
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding: 16px 8px 9px;
 }
 
 .tray__key-name {
-  min-width: 5.6em;
-  font-family: var(--font-display);
-  font-size: 1.3rem;
-  font-weight: 650;
-  line-height: 1.2;
+  min-width: 76px;
+  font-weight: 600;
   text-align: center;
+}
+
+.tray__key-name .chord-symbol {
+  margin-left: 4px;
+  color: var(--play);
+  font-size: 1.28rem;
+  font-weight: 800;
 }
 
 .tray__stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 14px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--tray-ink-2);
-  font-size: 0.86rem;
-  font-weight: 500;
-  font-variant-numeric: lining-nums tabular-nums;
+  color: #d0d4d9;
+  font-size: 0.84rem;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
 }
 
 .tray__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
   margin-left: auto;
 }
 
-.tray__status {
-  position: relative;
-  z-index: 1;
-  min-height: 1.5em;
-  margin-top: -4px;
-  padding: 0 16px 10px;
-  color: var(--tray-ink-2);
-  font-size: 0.86rem;
-}
-
-.tray__status:empty {
-  display: none;
+.step-btn,
+.btn--tray {
+  --cap: #404751;
+  --edge: #101419;
+  color: #fff;
 }
 
 .step-btn {
   display: grid;
-  flex: none;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid oklch(1 0 0 / 0.26);
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--edge);
   border-radius: 50%;
-  background: oklch(1 0 0 / 0.08);
-  color: var(--tray-ink);
-  font-family: var(--font-body);
-  font-size: 1rem;
-  line-height: 1;
+  background: var(--cap);
+  font-size: 1.28rem;
+  box-shadow: inset 0 1px 1px #ffffff55, 0 2px 0 #101419;
 }
 
-.step-btn:hover:not(:disabled) {
-  background: oklch(1 0 0 / 0.2);
+.step-btn:hover,
+.btn--tray:hover {
+  --cap: #535962;
 }
 
-.step-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
+.step-btn:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 3px #0005;
 }
 
+.btn--roll,
 .btn--tray {
-  border-color: oklch(1 0 0 / 0.22);
-  background: oklch(1 0 0 / 0.08);
-  color: var(--tray-ink);
+  min-height: 48px;
+  border-radius: 8px;
 }
 
-.btn--tray:hover:not(:disabled) {
-  background: oklch(1 0 0 / 0.17);
-}
-
-/* The one button the page is about. It sits proud of the rail and goes down when pressed. */
 .btn--roll {
-  min-height: 44px;
-  padding: 0 24px;
-  border-color: transparent;
-  background: var(--accent-solid);
-  color: var(--on-accent);
-  font-size: 0.98rem;
-  font-weight: 700;
-  box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 0.45),
-    0 3px 0 color-mix(in oklch, var(--accent-solid) 55%, black),
-    0 6px 12px oklch(0 0 0 / 0.35);
-  transform: translateY(-1px);
+  --cap: var(--roll);
+  --edge: #af3f1d;
+  min-width: 172px;
+  color: #221917;
+  font-size: 1.06rem;
+  font-weight: 800;
 }
 
-.btn--roll:hover:not(:disabled) {
-  background: var(--accent-solid);
-  filter: brightness(1.07);
+.btn--roll svg {
+  transform: rotate(-12deg);
 }
 
-.btn--roll:active:not(:disabled) {
-  box-shadow:
-    inset 0 1px 0 oklch(1 0 0 / 0.3),
-    0 0 0 color-mix(in oklch, var(--accent-solid) 55%, black),
-    0 1px 3px oklch(0 0 0 / 0.4);
-  transform: translateY(2px);
+@media (max-width: 1190px) {
+  .tray__stats { flex-direction: column; gap: 0; }
+  .tray__rail { gap: 10px; }
+  .btn--tray span { display: none; }
 }
 
-/* ---------- Theme details on the tray ---------- */
-
-html[data-theme='velvet'] {
-  --tray-texture:
-    repeating-linear-gradient(45deg, oklch(1 0 0 / 0.028) 0 2px, transparent 2px 5px),
-    repeating-linear-gradient(-45deg, oklch(0 0 0 / 0.1) 0 2px, transparent 2px 5px);
+@media (max-width: 700px) {
+  .tray { padding: 6px; border-radius: 14px; }
+  .tray__rail { gap: 8px; padding: 10px 2px 4px; }
+  .tray__key { gap: 3px; }
+  .tray__key-name { min-width: 36px; font-size: 0.68rem; line-height: 1.1; }
+  .tray__key-name .chord-symbol { display: block; margin: 0; font-size: 1.05rem; }
+  .step-btn { width: 44px; height: 44px; }
+  .tray__actions { gap: 6px; flex: 1; }
+  .btn--tray { width: 44px; padding: 0; }
+  .btn--roll { flex: 1; min-width: 0; padding-inline: 8px; font-size: 0.9rem; }
+  .tray__stats { display: none; }
+  .btn--roll svg { flex-shrink: 0; }
 }
 
-html[data-theme='velvet'] .tray__key-name {
-  background: linear-gradient(100deg, oklch(0.94 0.09 90), oklch(0.78 0.11 80) 45%, oklch(0.95 0.08 92));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+@media (max-width: 379px) {
+  .btn--roll { min-width: 0; flex: 1; font-size: 0.8rem; }
+  .btn--roll svg { display: none; }
 }
 
-html[data-theme='glass'] {
-  --tray-texture:
-    repeating-linear-gradient(0deg, oklch(0.9 0.08 215 / 0.05) 0 1px, transparent 1px 16px),
-    repeating-linear-gradient(90deg, oklch(0.9 0.08 215 / 0.05) 0 1px, transparent 1px 16px);
-}
-
-html[data-theme='glass'] .tray__stats,
-html[data-theme='glass'] .tray__status,
-html[data-theme='glass'] .tray__key-name {
-  font-family: var(--die-font);
-}
-
-html[data-theme='glass'] .tray__key-name {
-  font-size: 1.05rem;
-  font-weight: 600;
-}
-
-html[data-theme='pads'] {
-  --tray-texture: repeating-linear-gradient(90deg, oklch(1 0 0 / 0.02) 0 1px, transparent 1px 3px);
-}
-
-html[data-theme='pads'] .btn,
-html[data-theme='pads'] .chip {
-  border-width: 2px;
-  box-shadow: 0 3px 0 var(--line);
-}
-
-html[data-theme='pads'] .btn:active:not(:disabled) {
-  box-shadow: 0 1px 0 var(--line);
-  transform: translateY(2px);
-}
-
-html[data-theme='pads'] .btn--quiet {
-  border-color: transparent;
-  box-shadow: none;
-}
-
-html[data-theme='pads'] .btn--roll {
-  box-shadow: 0 4px 0 oklch(0.1 0.005 70);
-}
-
-html[data-theme='pads'] .btn--roll:active:not(:disabled) {
-  box-shadow: 0 1px 0 oklch(0.1 0.005 70);
-}
-
-html[data-theme='glass'] .cell__notes,
-html[data-theme='glass'] .cell__meta {
-  font-family: var(--die-font);
-  font-size: 0.76rem;
-}
-
-/* ---------- Keys on a chord ---------- */
-
+/* Two octaves keep the same key spacing across neighboring pads. */
 .piano {
   display: block;
-  max-width: 100%;
+  width: min(100%, 188px);
   height: auto;
+  border-radius: 4px;
+  background: #20242c;
+  box-shadow: 0 2px 0 #181b21, 0 3px 3px #0003;
+  padding: 1px 1px 2px;
 }
 
-.piano__white {
-  fill: oklch(0.985 0.004 90);
-  stroke: oklch(0.5 0.01 80);
-  stroke-width: 0.45;
-}
-
-.piano__black {
-  fill: oklch(0.22 0.01 60);
-}
-
-.piano__white[data-lit] {
-  fill: var(--accent-solid);
-}
-
+.piano__white { fill: #fffcf4; }
+.piano__black { fill: #20242c; }
+.piano [data-lit] { fill: var(--channel); }
 .piano__black[data-lit] {
-  fill: color-mix(in oklch, var(--accent-solid) 70%, black);
-  stroke: var(--accent-solid);
-  stroke-width: 0.5;
-}
-
-.piano [data-root] {
-  stroke: var(--ink);
+  stroke: #171a22;
   stroke-width: 1;
+  fill: color-mix(in srgb, var(--channel) 80%, black);
 }
-
-/* ---------- Texture ---------- */
-
-body,
-.panel {
-  background-image: var(--grain);
-}
+.piano [data-root] { stroke: #181c24; stroke-width: 1.2; }
 
 /* ---------- Flat dice, shown when the browser has no WebGL ---------- */
 
@@ -421,7 +334,9 @@ body,
   flex-wrap: wrap;
   justify-content: center;
   gap: clamp(12px, 2.4vw, 24px) clamp(8px, 1.6vw, 18px);
-  padding-block: 8px 2px;
+  padding-block: 24px 14px;
+  border-radius: 11px;
+  background: var(--tray-texture), var(--tray-bg);
 }
 
 .dice-empty {

@@ -13,7 +13,7 @@ export function AdvancedSetup({ config, actions }: AdvancedSetupProps) {
     <div className="stack">
       <label className="field">
         <span>
-          Chords in the progression <output>{config.chordCount}</output>
+          Chords on next roll <output>{config.chordCount}</output>
         </span>
         <input type="range" min={2} max={8} value={config.chordCount} onChange={(event) => actions.setChordCount(Number(event.target.value))} />
       </label>
@@ -34,7 +34,6 @@ export function AdvancedSetup({ config, actions }: AdvancedSetupProps) {
           </li>
         ))}
       </ul>
-      <p className="hint">Five dice shape the whole progression together. Changes apply on the next roll.</p>
     </div>
   )
 }

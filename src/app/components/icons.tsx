@@ -69,3 +69,28 @@ export const DownloadIcon = () => (
     <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />
   </Icon>
 )
+
+export const ShuffleIcon = () => (
+  <Icon>
+    <path d="M3 6h2c5 0 9 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3.5-1.5 5-3.3M14 9c1.6-2 3-3 5-3h2m-3-3 3 3-3 3" />
+  </Icon>
+)
+
+export const UndoIcon = () => (
+  <Icon>
+    <path d="M9 5 3 11l6 6M4 11h10c4 0 7 2 7 8" />
+  </Icon>
+)
+
+export const LockIcon = ({ locked }: { locked: boolean }) => (
+  <Icon width="15" height="15">
+    <path d={locked ? 'M7 10V7a5 5 0 0 1 10 0v3' : 'M7 10V7a5 5 0 0 1 10 0'} />
+    <rect x="4" y="10" width="16" height="12" rx="3" fill={locked ? 'currentColor' : 'none'} />
+  </Icon>
+)
+
+export const RerollIcon = () => (
+  <Icon width="15" height="15">
+    <path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7" />
+  </Icon>
+)

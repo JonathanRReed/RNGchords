@@ -6,7 +6,7 @@ import { INSTRUMENT_OPTIONS, MAX_TEMPO, MIN_TEMPO, SECTION_IDS } from '../consta
 import type { SectionId, SectionSnapshot } from '../types'
 import type { WorkstationActions } from '../useWorkstation'
 import { ChordCell } from './ChordCell'
-import { DownloadIcon, LoopIcon, PlayIcon, StopIcon } from './icons'
+import { DownloadIcon, LoopIcon, PlayIcon, StopIcon, UndoIcon } from './icons'
 
 interface SheetProps {
   chords: ChordDescriptor[]
@@ -21,6 +21,7 @@ interface SheetProps {
   tempo: number
   instrument: PlaybackInstrument
   feel: RhythmFeel
+  status: string
   exporting: boolean
   canUndo: boolean
   onPlay: () => void
@@ -49,6 +50,7 @@ export const Sheet = memo(function Sheet({
   tempo,
   instrument,
   feel,
+  status,
   exporting,
   canUndo,
   onPlay,
@@ -77,7 +79,7 @@ export const Sheet = memo(function Sheet({
   }
 
   return (
-    <section className="sheet panel" aria-label="Chord chart">
+    <section className="sheet" aria-label="Chord chart">
       <div className="sheet__transport" role="group" aria-label="Playback">
         <button
           type="button"
@@ -90,22 +92,23 @@ export const Sheet = memo(function Sheet({
           {playing ? <StopIcon /> : <PlayIcon />}
           <span>{playing ? 'Stop' : 'Play'}</span>
         </button>
-        <button type="button" className="btn" aria-pressed={loop} onClick={() => actions.setLoop(!loop)}>
+        <button type="button" className="btn sheet__loop" aria-pressed={loop} onClick={() => actions.setLoop(!loop)}>
           <LoopIcon />
           <span>Loop</span>
         </button>
 
         <label className="field field--inline sheet__tempo">
           <span>
-            Tempo <output>{tempo} BPM</output>
+            <span className="sr-only">Tempo</span>
+            <output>{tempo} <small>BPM</small></output>
           </span>
-          <input type="range" min={MIN_TEMPO} max={MAX_TEMPO} value={tempo} onChange={(event) => actions.setTempo(Number(event.target.value))} />
+          <input type="range" aria-label="Tempo" aria-valuetext={`${tempo} BPM`} min={MIN_TEMPO} max={MAX_TEMPO} value={tempo} onChange={(event) => actions.setTempo(Number(event.target.value))} />
         </label>
-        <button type="button" className="btn btn--quiet" onClick={tap} title="Tap along to the beat you hear">
-          Tap tempo
+        <button type="button" className="btn sheet__tap" aria-label="Tap tempo" onClick={tap} title="Tap along to the beat you hear">
+          Tap
         </button>
 
-        <label className="field field--inline">
+        <label className="field field--inline sheet__sound">
           <span>Sound</span>
           <select value={instrument} onChange={(event) => actions.setInstrument(event.target.value as PlaybackInstrument)}>
             {INSTRUMENT_OPTIONS.map((entry) => (
@@ -115,7 +118,7 @@ export const Sheet = memo(function Sheet({
             ))}
           </select>
         </label>
-        <label className="field field--inline">
+        <label className="field field--inline sheet__feel">
           <span>Feel</span>
           <select value={feel} onChange={(event) => actions.setFeel(event.target.value as RhythmFeel)} title={RHYTHM_FEEL_COPY[feel].detail}>
             {(Object.keys(RHYTHM_FEEL_COPY) as RhythmFeel[]).map((entry) => (
@@ -125,6 +128,14 @@ export const Sheet = memo(function Sheet({
             ))}
           </select>
         </label>
+        <button type="button" className="btn sheet__undo" onClick={actions.undo} disabled={!canUndo} aria-label="Undo" title="Undo">
+          <UndoIcon />
+          <span>Undo</span>
+        </button>
+        <button type="button" className="btn sheet__export" onClick={onExport} disabled={exporting || empty}>
+          <DownloadIcon />
+          <span>{exporting ? 'Exporting' : 'Export MIDI'}</span>
+        </button>
       </div>
 
       {empty ? (
@@ -177,12 +188,10 @@ export const Sheet = memo(function Sheet({
           </button>
         </div>
 
+        <p className="sheet__status" role="status">{status}</p>
         <div className="sheet__tools">
           <button type="button" className="btn btn--quiet" onClick={actions.rerollUnlocked} disabled={empty}>
             Reroll unkept
-          </button>
-          <button type="button" className="btn btn--quiet" onClick={actions.undo} disabled={!canUndo}>
-            Undo
           </button>
           <button type="button" className="btn btn--quiet" onClick={onCopy} disabled={empty}>
             Copy chart
@@ -192,10 +201,6 @@ export const Sheet = memo(function Sheet({
           </button>
           <button type="button" className="btn btn--quiet" onClick={actions.clear} disabled={empty}>
             Clear
-          </button>
-          <button type="button" className="btn" onClick={onExport} disabled={exporting || empty}>
-            <DownloadIcon />
-            <span>{exporting ? 'Exporting' : 'Export MIDI'}</span>
           </button>
         </div>
       </div>

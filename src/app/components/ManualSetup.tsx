@@ -40,8 +40,8 @@ export function ManualSetup({ builder, manualInput, issues, actions }: ManualSet
         </div>
       ) : null}
 
-      <fieldset className="builder">
-        <legend>Or build one chord</legend>
+      <details className="builder">
+        <summary>Build a chord</summary>
         <div className="field-grid">
           <label className="field">
             <span>Root</span>
@@ -79,7 +79,7 @@ export function ManualSetup({ builder, manualInput, issues, actions }: ManualSet
           <label className="field">
             <span>Bass note</span>
             <select value={builder.bass} onChange={(event) => updateBuilder('bass', event.target.value as BuilderState['bass'])}>
-              <option value="">Same as root</option>
+              <option value="">Use root</option>
               {ROOT_OPTIONS.map((option) => (
                 <option key={option} value={option}>
                   {option}
@@ -138,7 +138,7 @@ export function ManualSetup({ builder, manualInput, issues, actions }: ManualSet
             Replace progression
           </button>
         </div>
-      </fieldset>
+      </details>
     </div>
   )
 }

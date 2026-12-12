@@ -1,4 +1,4 @@
-import { memo, type KeyboardEvent } from 'react'
+import { memo, useState, type KeyboardEvent } from 'react'
 import { PLAYGROUND_PRESETS } from '../../lib/music/playground'
 import { KEY_CHOICES } from '../../lib/music/transpose'
 import type { AdvancedDiceConfig, BuilderState, ChordComplexity, RootNote } from '../../lib/music/types'
@@ -44,6 +44,12 @@ export const Setup = memo(function Setup({
   manualIssues,
   actions,
 }: SetupProps) {
+  const [expanded, setExpanded] = useState(false)
+  const chooseMode = (next: Mode) => {
+    actions.setMode(next)
+    setExpanded(true)
+  }
+
   const handleTabKey = (event: KeyboardEvent<HTMLButtonElement>, current: Mode) => {
     const index = MODE_OPTIONS.indexOf(current)
     let next: Mode | undefined
@@ -62,13 +68,13 @@ export const Setup = memo(function Setup({
     }
 
     event.preventDefault()
-    actions.setMode(next)
+    chooseMode(next)
     document.getElementById(tabId(next))?.focus()
   }
 
   return (
     <aside className="setup" aria-label="Roll settings">
-      <section className="setup__section">
+      <div className="setup__head">
         <div className="mode-tabs" role="tablist" aria-label="How to make chords">
           {MODE_OPTIONS.map((entry) => (
             <button
@@ -80,53 +86,64 @@ export const Setup = memo(function Setup({
               aria-selected={entry === mode}
               aria-controls={PANEL_ID}
               tabIndex={entry === mode ? 0 : -1}
-              onClick={() => actions.setMode(entry)}
+              onClick={() => chooseMode(entry)}
               onKeyDown={(event) => handleTabKey(event, entry)}
             >
               {MODE_COPY[entry].title}
             </button>
           ))}
         </div>
+        <button
+          className="btn setup__toggle"
+          type="button"
+          aria-expanded={expanded}
+          aria-controls="roll-controls"
+          aria-label={expanded ? 'Close setup' : 'Setup'}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? 'Close' : 'Setup'}
+        </button>
+      </div>
+      <div className="setup__controls" id="roll-controls" data-open={expanded || undefined}>
         <div role="tabpanel" id={PANEL_ID} aria-labelledby={tabId(mode)}>
           {mode === 'guided' ? <GuidedSetup faces={guidedFaces} actions={actions} /> : null}
           {mode === 'advanced' ? <AdvancedSetup config={advancedConfig} actions={actions} /> : null}
           {mode === 'manual' ? <ManualSetup builder={builder} manualInput={manualInput} issues={manualIssues} actions={actions} /> : null}
         </div>
-      </section>
 
-      <section className="setup__section">
-        <h2 className="setup__title">Chord style</h2>
-        <Segmented label="Chord style" options={COMPLEXITY_CHOICES} value={complexity} onChange={actions.setComplexity} />
-        <p className="hint">{COMPLEXITY_COPY[complexity].detail}</p>
-      </section>
+        <section className="setup__section">
+          <h2 className="setup__title">Chord style</h2>
+          <Segmented label="Chord style" options={COMPLEXITY_CHOICES} value={complexity} onChange={actions.setComplexity} />
+        </section>
 
-      <section className="setup__section">
-        <label className="field">
-          <span className="setup__title">Key</span>
-          <select value={keyLock ?? ''} onChange={(event) => actions.setKeyLock((event.target.value || null) as RootNote | null)}>
-            <option value="">Let the dice pick</option>
-            {KEY_CHOICES.map((key) => (
-              <option key={key} value={key}>
-                {spellKey(key)}
-              </option>
+        <section className="setup__section">
+          <label className="field key-lock">
+            <span className="setup__title">Key lock</span>
+            <select value={keyLock ?? ''} onChange={(event) => actions.setKeyLock((event.target.value || null) as RootNote | null)}>
+              <option value="">Random</option>
+              {KEY_CHOICES.map((key) => (
+                <option key={key} value={key}>
+                  {spellKey(key)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </section>
+
+        <section className="setup__section">
+          <h2 className="setup__title">Presets</h2>
+          <ul className="presets">
+            {PLAYGROUND_PRESETS.map((preset) => (
+              <li key={preset.id}>
+                <button type="button" className="preset" title={preset.strapline} aria-pressed={preset.id === presetId} onClick={() => actions.loadPreset(preset)}>
+                  <strong>{preset.label}</strong>
+                  <span>{preset.tempo} BPM</span>
+                </button>
+              </li>
             ))}
-          </select>
-        </label>
-      </section>
-
-      <section className="setup__section">
-        <h2 className="setup__title">Starting points</h2>
-        <ul className="presets">
-          {PLAYGROUND_PRESETS.map((preset) => (
-            <li key={preset.id}>
-              <button type="button" className="preset" aria-pressed={preset.id === presetId} onClick={() => actions.loadPreset(preset)}>
-                <strong>{preset.label}</strong>
-                <span>{preset.strapline}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+          </ul>
+        </section>
+      </div>
     </aside>
   )
 })

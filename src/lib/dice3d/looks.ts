@@ -27,8 +27,8 @@ export interface FloorLook {
   /** Cloth nap that catches light at a grazing angle. */
   sheen: number
   pattern: 'baize' | 'pile' | 'grid' | 'dots'
-  /** Lane markings: stitched boxes, ruled boxes, corner ticks, or pressed wells. */
-  marks: 'stitched' | 'ruled' | 'ticks' | 'wells'
+  /** Lane markings: numbered dials, ruled boxes, corner ticks, or pressed wells. */
+  marks: 'dial' | 'ruled' | 'ticks' | 'wells'
   grain: number
 }
 
@@ -45,10 +45,10 @@ export interface Look {
 export const LOOKS: Record<TableLook, Look> = {
   felt: {
     die: { roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.06, transmission: 0, shade: 0.6, edge: 'body', glow: 0, bevel: 0.07, weight: 700 },
-    floor: { roughness: 1, sheen: 0.5, pattern: 'baize', marks: 'stitched', grain: 0.5 },
+    floor: { roughness: 1, sheen: 0.5, pattern: 'baize', marks: 'dial', grain: 0.5 },
     keyLight: 2.1,
-    fillLight: 0.14,
-    reflections: 0.42,
+    fillLight: 0.48,
+    reflections: 0.95,
     shadow: 0.72,
   },
   velvet: {
