@@ -77,7 +77,7 @@ html[data-scheme='light'] {
   --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.2 0 0 0 0 0.15 0 0 0 0 0.1 0 0 0 0.06 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
 }
 
-/* ---- Theme: Felt. Green baize, brass trim, glossy gems. ---- */
+/* ---- Theme: Felt. Teal baize and glossy dice. ---- */
 html[data-theme='felt'] {
   --hue: 165;
   --accent-h: 82;
@@ -88,29 +88,27 @@ html[data-theme='felt'] {
 
   --tray-texture: var(--tex-felt);
   --tray-bg:
-    radial-gradient(90% 120% at 50% 0%, oklch(0.42 0.085 165 / 0.85), transparent 70%),
-    linear-gradient(oklch(0.33 0.07 165), oklch(0.23 0.05 170));
-  --table: oklch(0.37 0.078 165);
-  --table-deep: oklch(0.19 0.045 170);
-  --table-mark: oklch(0.9 0.08 92);
-  --die-edge: oklch(0.2 0.03 165);
-  --tray-ink: oklch(0.96 0.02 165);
-  --tray-ink-2: oklch(0.83 0.04 165);
+    radial-gradient(90% 120% at 50% 0%, var(--table), var(--table-deep));
+  --table: #125758;
+  --table-deep: #041e2b;
+  --table-mark: #ccf2d9;
+  --die-edge: #10272c;
+  --tray-ink: #fffcf5;
+  --tray-ink-2: #c3e7e3;
 
-
-  --die-a1: oklch(0.62 0.2 22);
-  --die-b1: oklch(0.36 0.14 15);
-  --die-ink1: oklch(0.98 0.01 80);
-  --die-a2: oklch(0.62 0.15 262);
-  --die-b2: oklch(0.34 0.13 265);
-  --die-ink2: oklch(0.98 0.01 260);
-  --die-a3: oklch(0.82 0.12 85);
-  --die-b3: oklch(0.55 0.11 70);
-  --die-ink3: oklch(0.2 0.04 70);
-  --die-a4: oklch(0.74 0.15 170);
-  --die-b4: oklch(0.4 0.1 175);
-  --die-ink4: oklch(0.98 0.02 170);
-  --die-font: var(--font-display);
+  --die-a1: #ff715d;
+  --die-b1: #eb2826;
+  --die-ink1: #fffdfa;
+  --die-a2: #76b7ff;
+  --die-b2: #2847d2;
+  --die-ink2: #fffdfa;
+  --die-a3: #ffe47a;
+  --die-b3: #ffae26;
+  --die-ink3: #251e13;
+  --die-a4: #6bf2c5;
+  --die-b4: #00a98a;
+  --die-ink4: #0a2d28;
+  --die-font: var(--font-body);
   --facet-gain: 0.95;
   --facet-line: oklch(1 0 0 / 0.3);
   --facet-line-w: 0.8;
@@ -120,8 +118,6 @@ html[data-theme='felt'] {
   --pip: oklch(1 0 0 / 0.92);
   --die-filter: drop-shadow(0 9px 7px oklch(0 0 0 / 0.45));
   --die-text-shadow: 0 1px 1px oklch(0 0 0 / 0.4);
-  --rail-w: 9px;
-  --tray-rail: linear-gradient(135deg, oklch(0.86 0.1 88), oklch(0.62 0.1 72) 30%, oklch(0.9 0.09 90) 52%, oklch(0.55 0.09 68) 75%, oklch(0.8 0.1 85));
 }
 
 /* ---- Theme: Velvet. Garnet cloth, ivory dice with colored pips. ---- */
@@ -164,8 +160,6 @@ html[data-theme='velvet'] {
   --spec: 0.16;
   --die-filter: drop-shadow(0 9px 6px oklch(0 0 0 / 0.5));
   --die-text-shadow: 0 1px 0 oklch(1 0 0 / 0.75);
-  --rail-w: 6px;
-  --tray-rail: linear-gradient(120deg, oklch(0.88 0.09 88), oklch(0.66 0.1 75) 35%, oklch(0.92 0.08 90) 55%, oklch(0.6 0.1 72));
 }
 
 /* ---- Theme: Glass. Blueprint grid, clear tinted dice. ---- */
@@ -211,8 +205,6 @@ html[data-theme='glass'] {
   --pip: oklch(0.96 0.04 215);
   --die-filter: drop-shadow(0 0 9px oklch(0.8 0.12 215 / 0.28));
   --die-text-shadow: 0 0 8px oklch(0.85 0.12 215 / 0.7);
-  --rail-w: 1.5px;
-  --tray-rail: oklch(0.85 0.09 215 / 0.65);
 }
 
 /* ---- Theme: Pads. Matte hardware, flat keys with a hard drop. ---- */
@@ -256,6 +248,4 @@ html[data-theme='pads'] {
   --pip: oklch(0.12 0.005 70);
   --die-filter: drop-shadow(0 6px 0 oklch(0.06 0.005 70));
   --die-text-shadow: none;
-  --rail-w: 7px;
-  --tray-rail: linear-gradient(oklch(0.42 0.01 70), oklch(0.17 0.005 70));
 }

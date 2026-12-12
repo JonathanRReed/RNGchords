@@ -30,7 +30,7 @@ export const COLOR_MODES: ReadonlyArray<{ id: ColorMode; label: string }> = [
 ]
 
 export const TABLE_THEMES: ReadonlyArray<{ id: TableTheme; label: string; detail: string; tray: string; die: string }> = [
-  { id: 'felt', label: 'Felt', detail: 'Green baize, brass rail, glossy gem dice.', tray: 'oklch(0.34 0.07 165)', die: 'oklch(0.62 0.2 22)' },
+  { id: 'felt', label: 'Felt', detail: 'Teal felt with glossy dice.', tray: '#125758', die: '#fa5344' },
   { id: 'velvet', label: 'Velvet', detail: 'Garnet cloth with ivory dice.', tray: 'oklch(0.28 0.09 18)', die: 'oklch(0.95 0.02 85)' },
   { id: 'glass', label: 'Glass', detail: 'Blueprint grid, tinted glass dice lit at the edges.', tray: 'oklch(0.2 0.05 258)', die: 'oklch(0.7 0.12 215)' },
   { id: 'pads', label: 'Pads', detail: 'Matte hardware, flat plastic dice with dark edges.', tray: 'oklch(0.25 0.008 70)', die: 'oklch(0.72 0.17 50)' },

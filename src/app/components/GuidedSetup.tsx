@@ -11,6 +11,16 @@ interface GuidedSetupProps {
 export function GuidedSetup({ faces, actions }: GuidedSetupProps) {
   return (
     <div className="stack">
+      <div className="die-count">
+        <h2 className="setup__title">Next roll</h2>
+        <button type="button" aria-label="Remove a die" className="btn btn--sm" onClick={actions.removeGuidedDie} disabled={faces.length <= 1}>
+          −
+        </button>
+        <output>{faces.length} / {MAX_GUIDED_DICE}</output>
+        <button type="button" aria-label="Add a die" className="btn btn--sm" onClick={actions.addGuidedDie} disabled={faces.length >= MAX_GUIDED_DICE}>
+          +
+        </button>
+      </div>
       <ol className="die-slots" aria-label="Dice, one for each chord">
         {faces.map((count, index) => (
           <li key={index}>
@@ -32,15 +42,6 @@ export function GuidedSetup({ faces, actions }: GuidedSetupProps) {
           </li>
         ))}
       </ol>
-      <div className="row">
-        <button type="button" className="btn btn--sm" onClick={actions.addGuidedDie} disabled={faces.length >= MAX_GUIDED_DICE}>
-          Add a die
-        </button>
-        <button type="button" className="btn btn--sm" onClick={actions.removeGuidedDie} disabled={faces.length <= 1}>
-          Remove a die
-        </button>
-      </div>
-      <p className="hint">One die for each chord. Bigger dice wander further from the key. Changes apply on the next roll.</p>
     </div>
   )
 }

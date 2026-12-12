@@ -112,8 +112,13 @@ export interface FacePaint {
 
 export function paintAtlas(canvas: HTMLCanvasElement, polyhedron: Polyhedron, faces: FacePaint[], style: AtlasStyle): void {
   const { cols, rows, cell } = atlasLayout(polyhedron)
-  canvas.width = cols * cell
-  canvas.height = rows * cell
+  const targetWidth = cols * cell
+  const targetHeight = rows * cell
+
+  if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+    canvas.width = targetWidth
+    canvas.height = targetHeight
+  }
 
   const context = canvas.getContext('2d')
 
@@ -122,7 +127,7 @@ export function paintAtlas(canvas: HTMLCanvasElement, polyhedron: Polyhedron, fa
   }
 
   context.fillStyle = style.mask ? '#000' : style.body
-  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.fillRect(0, 0, targetWidth, targetHeight)
 
   const edgeCell = polyhedron.faces.length
   const level = Math.round((style.edgeLevel ?? 0) * 255)
@@ -133,6 +138,21 @@ export function paintAtlas(canvas: HTMLCanvasElement, polyhedron: Polyhedron, fa
   context.textBaseline = 'alphabetic'
   context.textAlign = 'left'
 
+  const measureFont = `${style.weight} 100px ${style.font}`
+  const measureCache = new Map<string, number>()
+
+  const fit = (text: string, pieces: SymbolPiece[], cap: number, width: number): number => {
+    let baseWidth = measureCache.get(text)
+
+    if (baseWidth === undefined) {
+      context.font = measureFont
+      baseWidth = lineWidth(context, pieces, 100) || 1
+      measureCache.set(text, baseWidth)
+    }
+
+    return Math.min(cap, (width / baseWidth) * 100)
+  }
+
   polyhedron.faces.forEach((face, index) => {
     const paint = faces[index]
 
@@ -140,35 +160,27 @@ export function paintAtlas(canvas: HTMLCanvasElement, polyhedron: Polyhedron, fa
       return
     }
 
-    const corners = face.corners.map((corner) => polyhedron.corners[corner]!)
-    const extent = Math.max(...corners.map((corner) => Math.hypot(corner[0] - face.center[0], corner[1] - face.center[1], corner[2] - face.center[2])))
     // Radius of the circle the text has to stay inside, in canvas pixels.
-    const room = (face.inradius / extent) * (cell / 2) * FILL
+    const room = (face.inradius / face.extent) * (cell / 2) * FILL
     const main = splitSymbol(paint.label.main)
     const sub = paint.label.sub ? splitSymbol(paint.label.sub) : null
-    const font = (size: number) => `${style.weight} ${size}px ${style.font}`
-
-    const fit = (pieces: SymbolPiece[], cap: number, width: number): number => {
-      context.font = font(100)
-      return Math.min(cap, (width / lineWidth(context, pieces, 100)) * 100)
-    }
 
     context.save()
     context.translate(((index % cols) + 0.5) * cell, (Math.floor(index / cols) + 0.5) * cell)
     context.rotate(-paint.angle)
 
     if (sub) {
-      const mainSize = fit(main, room * 0.78, room * 1.62)
-      const subSize = fit(sub, mainSize * 0.62, room * 1.5)
+      const mainSize = fit(paint.label.main, main, room * 0.78, room * 1.62)
+      const subSize = fit(paint.label.sub!, sub, mainSize * 0.62, room * 1.5)
 
-      context.font = font(mainSize)
+      context.font = `${style.weight} ${mainSize}px ${style.font}`
       drawLine(context, main, mainSize, -room * 0.04)
-      context.font = font(subSize)
+      context.font = `${style.weight} ${subSize}px ${style.font}`
       drawLine(context, sub, subSize, -room * 0.04 + subSize * 1.02)
     } else {
-      const size = fit(main, room * 1.05, room * 1.72)
+      const size = fit(paint.label.main, main, room * 1.05, room * 1.72)
 
-      context.font = font(size)
+      context.font = `${style.weight} ${size}px ${style.font}`
       drawLine(context, main, size, size * 0.34)
     }
 

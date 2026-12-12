@@ -1,4 +1,6 @@
+import { Midi } from '@tonejs/midi'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createMidiBlob } from '../src/lib/audio/midi'
 import { createChordDescriptor } from '../src/lib/music/chords'
 import { createAdvancedRoll, createAdvancedRollFromValues, createGuidedRoll } from '../src/lib/music/generator'
 import { applyRhythmFeel, getTheoryTags } from '../src/lib/music/ideas'
@@ -154,5 +156,47 @@ describe('idea helpers', () => {
     expect(tags).toContain('V')
     expect(tags).toContain('Color')
     expect(tags).toContain('Dominant')
+  })
+
+  it('encodes a valid Standard MIDI file with accurate tempo, notes, and durations', async () => {
+    const progression = {
+      chords: [
+        createChordDescriptor({ id: 'm-1', root: 'C', quality: 'maj', extensions: ['maj7'], rhythmBeats: 2, source: 'guided' }),
+        createChordDescriptor({ id: 'm-2', root: 'A', quality: 'min', extensions: ['7'], rhythmBeats: 1.5, source: 'guided' }),
+        createChordDescriptor({ id: 'm-3', root: 'G', quality: 'dom', extensions: [], rhythmBeats: 0.5, source: 'guided' }),
+      ],
+      explanation: ['MIDI test'],
+      rollSummary: ['1', '2', '3'],
+      source: 'guided' as const,
+      keyCenter: 'C' as const,
+    }
+
+    const blob = await createMidiBlob(progression, 108)
+    const bytes = new Uint8Array(await blob.arrayBuffer())
+    expect(String.fromCharCode(...bytes.slice(0, 4))).toBe('MThd')
+
+    const parsed = new Midi(bytes)
+    expect(parsed.header.tempos[0]?.bpm).toBeCloseTo(108, 2)
+    expect(parsed.tracks).toHaveLength(1)
+
+    const secondsPerBeat = 60 / 108
+    const expectedNotes = progression.chords.flatMap((chord, chordIndex) => {
+      const startBeats = progression.chords.slice(0, chordIndex).reduce((sum, entry) => sum + entry.rhythmBeats, 0)
+      return chord.midi.map((midi) => ({
+        midi,
+        time: startBeats * secondsPerBeat,
+        duration: chord.rhythmBeats * secondsPerBeat,
+      }))
+    })
+
+    const notes = parsed.tracks[0]?.notes ?? []
+    expect(notes).toHaveLength(expectedNotes.length)
+
+    expectedNotes.forEach((expected) => {
+      const match = notes.find((note) => note.midi === expected.midi && Math.abs(note.time - expected.time) < 0.005)
+      expect(match).toBeDefined()
+      expect(match?.duration).toBeCloseTo(expected.duration, 2)
+      expect(match?.velocity).toBeCloseTo(0.82, 1)
+    })
   })
 })

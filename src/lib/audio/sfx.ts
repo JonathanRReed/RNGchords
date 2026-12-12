@@ -7,6 +7,25 @@ type SfxWindow = Window & { webkitAudioContext?: typeof AudioContext }
 
 let sharedContext: AudioContext | null = null
 let sfxMuted = false
+const noiseBuffers = new WeakMap<AudioContext, AudioBuffer>()
+
+function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  let cached = noiseBuffers.get(ctx)
+
+  if (!cached) {
+    const length = Math.floor(ctx.sampleRate * 0.25)
+    cached = ctx.createBuffer(1, length, ctx.sampleRate)
+    const data = cached.getChannelData(0)
+
+    for (let index = 0; index < length; index += 1) {
+      data[index] = Math.random() * 2 - 1
+    }
+
+    noiseBuffers.set(ctx, cached)
+  }
+
+  return cached
+}
 
 function getContext(): AudioContext | null {
   if (typeof window === 'undefined') {
@@ -231,7 +250,8 @@ function hasBeenTapped(): boolean {
  * wall, or another die, at the moment it happened and as hard as it happened.
  */
 export function playImpacts(knocks: Knock[], table: TableVoice): void {
-  if (sfxMuted || knocks.length === 0) {
+  // Browsers suspend AudioContext until the first gesture, so skip creating it on the initial load roll.
+  if (sfxMuted || knocks.length === 0 || !hasBeenTapped()) {
     return
   }
 
@@ -242,22 +262,16 @@ export function playImpacts(knocks: Knock[], table: TableVoice): void {
   }
 
   const voice = TABLE_VOICES[table]
-  const sampleRate = ctx.sampleRate
   const start = ctx.currentTime + 0.02
   // Too many dice at once would clip, so the loudest knocks are kept and the level comes down a little.
   const heard = knocks.length > MAX_KNOCKS ? [...knocks].sort((left, right) => right.strength - left.strength).slice(0, MAX_KNOCKS) : knocks
   const level = Math.min(1, 9 / Math.sqrt(heard.length * 6))
-  const length = Math.floor(sampleRate * 0.25)
-  const noise = ctx.createBuffer(1, length, sampleRate)
-  const data = noise.getChannelData(0)
-
-  for (let index = 0; index < length; index += 1) {
-    data[index] = Math.random() * 2 - 1
-  }
+  const noise = getNoiseBuffer(ctx)
 
   const out = ctx.createGain()
   out.gain.value = level
   out.connect(ctx.destination)
+  let lastEnd = 0
 
   for (const knock of heard) {
     const when = start + knock.time
@@ -297,7 +311,11 @@ export function playImpacts(knocks: Knock[], table: TableVoice): void {
       body.start(when)
       body.stop(when + 0.12 + ring * 2)
     }
+
+    lastEnd = Math.max(lastEnd, knock.time + 0.16 + ring * 2)
   }
+
+  window.setTimeout(() => out.disconnect(), Math.ceil((lastEnd + 0.1) * 1000))
 
   // Phones with a vibration motor get the first hard landings in the hand as well.
   // Chrome refuses to vibrate before the first tap and logs an error each time,

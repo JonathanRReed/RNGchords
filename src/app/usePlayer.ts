@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createMidiBlob, downloadMidiBlob } from '../lib/audio/midi'
-import { playProgression, preloadPlayback, previewChord, stopPlayback, type PlaybackInstrument } from '../lib/audio/playback'
+import { playProgression, preloadPlayback, previewChord, setPlaybackLoop, stopPlayback, type PlaybackInstrument } from '../lib/audio/playback'
 import type { ProgressionResult } from '../lib/music/types'
 
 interface PlayerInput {
@@ -19,6 +19,9 @@ export function usePlayer({ source, display, tempo, instrument, loop, notify }: 
   const [previewIndex, setPreviewIndex] = useState<number | null>(null)
   const [exporting, setExporting] = useState(false)
 
+  const latestRef = useRef({ display, tempo, instrument, loop, notify, playing })
+  latestRef.current = { display, tempo, instrument, loop, notify, playing }
+
   const reset = useCallback(() => {
     stopPlayback()
     setPlaying(false)
@@ -31,16 +34,26 @@ export function usePlayer({ source, display, tempo, instrument, loop, notify }: 
   }, [source, reset])
 
   useEffect(() => {
-    // The audio library is big and nothing needs it until a chord is played, so it waits for a quiet moment
-    // and lets the dice load first. Hovering or focusing Play fetches it sooner.
+    if (playing) setPlaybackLoop(loop)
+  }, [loop, playing])
+
+  useEffect(() => {
+    // The audio library is big and nothing needs it until a chord is played, so wait briefly for
+    // startup to settle before preloading it. Hovering or focusing Play or a chord fetches it sooner.
     const idle = typeof window.requestIdleCallback === 'function'
-    const handle = idle ? window.requestIdleCallback(preloadPlayback, { timeout: 4000 }) : window.setTimeout(preloadPlayback, 2000)
+    let idleHandle = 0
+    const delayHandle = window.setTimeout(() => {
+      if (idle) {
+        idleHandle = window.requestIdleCallback(preloadPlayback, { timeout: 2500 })
+      } else {
+        preloadPlayback()
+      }
+    }, 1200)
 
     return () => {
-      if (idle) {
-        window.cancelIdleCallback(handle)
-      } else {
-        window.clearTimeout(handle)
+      window.clearTimeout(delayHandle)
+      if (idle && idleHandle) {
+        window.cancelIdleCallback(idleHandle)
       }
 
       stopPlayback()
@@ -48,77 +61,77 @@ export function usePlayer({ source, display, tempo, instrument, loop, notify }: 
   }, [])
 
   const start = useCallback(async () => {
-    if (display.chords.length === 0) {
-      notify('Nothing to play yet. Roll first.')
+    const { display: currentDisplay, tempo: currentTempo, instrument: currentInstrument, loop: currentLoop, notify: currentNotify } = latestRef.current
+
+    if (currentDisplay.chords.length === 0) {
+      currentNotify('Nothing to play yet. Roll first.')
       return
     }
 
     setPlaying(true)
-    notify('')
+    currentNotify('')
 
     try {
-      await playProgression(display, tempo, {
-        instrument,
-        loop,
+      await playProgression(currentDisplay, currentTempo, {
+        instrument: currentInstrument,
+        loop: currentLoop,
         onChordStart: setActiveIndex,
         onFinish: () => {
-          if (!loop) {
-            setPlaying(false)
-            setActiveIndex(null)
-          }
+          setPlaying(false)
+          setActiveIndex(null)
         },
       })
     } catch (error) {
       console.error('Playback failed', error)
       reset()
-      notify('Playback did not start. Try again or reload the page.')
+      currentNotify('Playback did not start. Try again or reload the page.')
     }
-  }, [display, instrument, loop, notify, reset, tempo])
+  }, [reset])
 
   const stop = useCallback(() => {
     reset()
-    notify('')
-  }, [notify, reset])
+    latestRef.current.notify('')
+  }, [reset])
 
-  const preview = useCallback(
-    async (index: number) => {
-      const chord = display.chords[index]
+  const preview = useCallback(async (index: number) => {
+    const { display: currentDisplay, instrument: currentInstrument, playing: isPlaying } = latestRef.current
+    const chord = currentDisplay.chords[index]
 
-      if (!chord || playing) {
-        return
-      }
+    if (!chord || isPlaying) {
+      return
+    }
 
-      setPreviewIndex(index)
+    setPreviewIndex(index)
 
-      try {
-        await previewChord(chord, instrument)
-      } catch (error) {
-        console.error('Chord preview failed', error)
-      }
-    },
-    [display.chords, instrument, playing],
-  )
+    try {
+      await previewChord(chord, currentInstrument)
+    } catch (error) {
+      console.error('Chord preview failed', error)
+    }
+  }, [])
 
   const exportMidi = useCallback(async () => {
-    if (display.chords.length === 0) {
-      notify('Roll something before exporting.')
+    const { display: currentDisplay, tempo: currentTempo, notify: currentNotify } = latestRef.current
+
+    if (currentDisplay.chords.length === 0) {
+      currentNotify('Roll something before exporting.')
       return
     }
 
     setExporting(true)
 
     try {
-      const blob = await createMidiBlob(display, tempo)
-      const key = display.keyCenter.toLowerCase().replace('#', 'sharp')
-      downloadMidiBlob(blob, `rng-chords-${key}-${tempo}bpm.mid`)
-      notify('Exported MIDI.')
+      const blob = await createMidiBlob(currentDisplay, currentTempo)
+      const key = currentDisplay.keyCenter.toLowerCase().replace('#', 'sharp')
+      downloadMidiBlob(blob, `rng-chords-${key}-${currentTempo}bpm.mid`)
+      currentNotify('Exported MIDI.')
     } catch (error) {
       console.error('MIDI export failed', error)
-      notify('MIDI export failed. Reload and try again.')
+      currentNotify('MIDI export failed. Reload and try again.')
     } finally {
       setExporting(false)
     }
-  }, [display, notify, tempo])
+  }, [])
 
   return { playing, activeIndex, previewIndex, highlightedIndex: activeIndex ?? previewIndex, exporting, start, stop, preview, exportMidi }
 }

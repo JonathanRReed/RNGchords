@@ -18,6 +18,8 @@ export interface Face {
   up: Vec3
   /** Radius of the largest circle that fits inside the face. */
   inradius: number
+  /** Furthest corner distance from the face centre. */
+  extent: number
 }
 
 export interface Polyhedron {
@@ -90,25 +92,72 @@ const EPSILON = 1e-6
 
 function findFaces(corners: Vec3[]): number[][] {
   const found = new Map<string, number[]>()
+  const count = corners.length
 
-  for (let a = 0; a < corners.length; a += 1) {
-    for (let b = a + 1; b < corners.length; b += 1) {
-      for (let c = b + 1; c < corners.length; c += 1) {
-        const normal = cross(sub(corners[b]!, corners[a]!), sub(corners[c]!, corners[a]!))
+  for (let a = 0; a < count; a += 1) {
+    const ca = corners[a]!
+    const ax = ca[0]
+    const ay = ca[1]
+    const az = ca[2]
 
-        if (length(normal) < EPSILON) {
+    for (let b = a + 1; b < count; b += 1) {
+      const cb = corners[b]!
+      const abx = cb[0] - ax
+      const aby = cb[1] - ay
+      const abz = cb[2] - az
+
+      for (let c = b + 1; c < count; c += 1) {
+        const cc = corners[c]!
+        const acx = cc[0] - ax
+        const acy = cc[1] - ay
+        const acz = cc[2] - az
+
+        const nx = aby * acz - abz * acy
+        const ny = abz * acx - abx * acz
+        const nz = abx * acy - aby * acx
+
+        if (nx * nx + ny * ny + nz * nz < EPSILON * EPSILON) {
           continue
         }
 
-        const offsets = corners.map((corner) => dot(normal, sub(corner, corners[a]!)))
-        const above = offsets.some((value) => value > EPSILON)
-        const below = offsets.some((value) => value < -EPSILON)
+        let above = false
+        let below = false
+        let split = false
 
-        if (above && below) {
+        for (let index = 0; index < count; index += 1) {
+          const p = corners[index]!
+          const offset = nx * (p[0] - ax) + ny * (p[1] - ay) + nz * (p[2] - az)
+
+          if (offset > EPSILON) {
+            if (below) {
+              split = true
+              break
+            }
+            above = true
+          } else if (offset < -EPSILON) {
+            if (above) {
+              split = true
+              break
+            }
+            below = true
+          }
+        }
+
+        if (split) {
           continue
         }
 
-        const members = offsets.flatMap((value, index) => (Math.abs(value) <= EPSILON ? [index] : []))
+        const members: number[] = []
+
+        for (let index = 0; index < count; index += 1) {
+          const p = corners[index]!
+          const offset = nx * (p[0] - ax) + ny * (p[1] - ay) + nz * (p[2] - az)
+
+          if (Math.abs(offset) <= EPSILON) {
+            members.push(index)
+          }
+        }
+
         found.set(members.join(','), members)
       }
     }
@@ -146,9 +195,14 @@ function buildFace(corners: Vec3[], members: number[]): Face {
   // Text reads best with a corner at the top on odd faces and an edge at the top on even ones.
   // On the d10 kite the long corner, which is the apex, goes on top.
   let peak = ordered[0]!
+  let extent = 0
 
   for (const index of ordered) {
-    if (length(sub(corners[index]!, center)) > length(sub(corners[peak]!, center)) + EPSILON) {
+    const distance = length(sub(corners[index]!, center))
+    if (distance > extent) {
+      extent = distance
+    }
+    if (distance > length(sub(corners[peak]!, center)) + EPSILON) {
       peak = index
     }
   }
@@ -159,7 +213,7 @@ function buildFace(corners: Vec3[], members: number[]): Face {
     up = normalize(sub(scale(add(corners[ordered[0]!]!, corners[ordered[1]!]!), 0.5), center))
   }
 
-  return { corners: ordered, normal, center, up, right: cross(up, normal), inradius }
+  return { corners: ordered, normal, center, up, right: cross(up, normal), inradius, extent }
 }
 
 const cache = new Map<number, Polyhedron>()
@@ -300,7 +354,7 @@ export function buildDieMesh(polyhedron: Polyhedron, bevel: number): DieMesh {
   polyhedron.faces.forEach((face, faceIndex) => {
     const count = face.corners.length
     const points = face.corners.map((index) => polyhedron.corners[index]!)
-    const extent = Math.max(...points.map((point) => length(sub(point, face.center))))
+    const extent = face.extent
     const moved = points.map((point, index) => {
       const previous = points[(index + count - 1) % count]!
       const next = points[(index + 1) % count]!

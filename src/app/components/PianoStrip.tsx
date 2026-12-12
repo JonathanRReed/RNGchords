@@ -1,3 +1,5 @@
+import { memo } from 'react'
+
 interface PianoStripProps {
   midi: number[]
   rootPitchClass: number
@@ -7,16 +9,15 @@ const BLACK_PITCHES = new Set([1, 3, 6, 8, 10])
 const WHITE_WIDTH = 10
 const BLACK_WIDTH = 6.2
 const HEIGHT = 34
-const KEY_EM = 0.6
 
 /** A few octaves of keys with the chord lit up, so a pianist sees the shape at a glance. */
-export function PianoStrip({ midi, rootPitchClass }: PianoStripProps) {
+export const PianoStrip = memo(function PianoStrip({ midi, rootPitchClass }: PianoStripProps) {
   if (midi.length === 0) {
     return null
   }
 
   const low = Math.floor(Math.min(...midi) / 12) * 12
-  const high = Math.floor(Math.max(...midi) / 12) * 12 + 11
+  const high = Math.max(low + 23, Math.floor(Math.max(...midi) / 12) * 12 + 11)
   const lit = new Set(midi)
   const whites: number[] = []
   const blacks: Array<{ note: number; x: number }> = []
@@ -33,8 +34,6 @@ export function PianoStrip({ midi, rootPitchClass }: PianoStripProps) {
     <svg
       className="piano"
       viewBox={`0 0 ${whites.length * WHITE_WIDTH} ${HEIGHT}`}
-      // Every strip draws its keys the same size, however many octaves the chord spans.
-      style={{ width: `${whites.length * KEY_EM}em` }}
       role="img"
       aria-label="Keys in this chord"
       preserveAspectRatio="xMinYMid meet"
@@ -67,4 +66,4 @@ export function PianoStrip({ midi, rootPitchClass }: PianoStripProps) {
       ))}
     </svg>
   )
-}
+})

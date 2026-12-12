@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, type CSSProperties } f
 import { ADVANCED_PARAMETER_LABELS, ADVANCED_PARAMETERS, RHYTHM_LABELS } from '../lib/music/constants'
 import { ChordSymbol } from './components/ChordSymbol'
 import { DiceTable } from './components/DiceTable'
+import { DiceIcon, ShuffleIcon } from './components/icons'
 import { Header } from './components/Header'
 import { Setup } from './components/Setup'
 import { Sheet } from './components/Sheet'
@@ -152,13 +153,26 @@ export default function RngChordsApp() {
       <a className="skip-link" href="#main-content">
         Skip to the chord generator
       </a>
-      <div className="page">
+      <div className="page studio">
         <Header appearance={appearance} onAppearanceChange={updateAppearance} />
 
         <main id="main-content" tabIndex={-1}>
-          <h1 className="intro">Roll the dice, get a chord progression.</h1>
+          <h1 className="sr-only">Chord progression generator</h1>
 
           <div className="workbench" style={{ '--beat-ms': `${Math.round(60000 / state.tempo)}ms` } as CSSProperties}>
+            <Setup
+              mode={state.mode}
+              complexity={state.complexity}
+              keyLock={state.keyLock}
+              presetId={state.activePresetId}
+              guidedFaces={state.guidedFaces}
+              advancedConfig={state.advancedConfig}
+              builder={state.builder}
+              manualInput={state.manualInput}
+              manualIssues={manualIssues}
+              actions={actions}
+            />
+
             <section className="tray" aria-label="Dice">
               <DiceTable
                 dice={dice}
@@ -181,7 +195,7 @@ export default function RngChordsApp() {
                     <span aria-hidden="true">−</span>
                   </button>
                   <p className="tray__key-name">
-                    Key of <ChordSymbol text={keyCenter} />
+                    Key <ChordSymbol text={keyCenter} />
                   </p>
                   <button
                     type="button"
@@ -202,18 +216,17 @@ export default function RngChordsApp() {
                   </ul>
                 ) : null}
                 <div className="tray__actions">
-                  <button type="button" className="btn btn--tray" onClick={actions.surprise}>
-                    Surprise me
+                  <button type="button" className="btn btn--tray" title="Surprise me" aria-label="Surprise me" onClick={actions.surprise}>
+                    <ShuffleIcon />
+                    <span>Surprise me</span>
                   </button>
                   <button type="button" className="btn btn--roll" onClick={actions.roll} aria-keyshortcuts="R">
+                    <DiceIcon />
                     {roll.id > 0 ? 'Roll again' : 'Roll the dice'}
                   </button>
                 </div>
               </div>
 
-              <p className="tray__status" role="status">
-                {status}
-              </p>
               <p className="sr-only" role="status">
                 {chords.map((chord) => chord.label).join(', ')}
               </p>
@@ -232,6 +245,7 @@ export default function RngChordsApp() {
               tempo={state.tempo}
               instrument={state.playbackInstrument}
               feel={state.rhythmFeel}
+              status={status}
               exporting={player.exporting}
               canUndo={canUndo}
               onPlay={player.start}
@@ -242,27 +256,15 @@ export default function RngChordsApp() {
               onShare={copyLink}
               actions={actions}
             />
-
-            <Setup
-              mode={state.mode}
-              complexity={state.complexity}
-              keyLock={state.keyLock}
-              presetId={state.activePresetId}
-              guidedFaces={state.guidedFaces}
-              advancedConfig={state.advancedConfig}
-              builder={state.builder}
-              manualInput={state.manualInput}
-              manualIssues={manualIssues}
-              actions={actions}
-            />
-
-            <p className="shortcuts">
-              <kbd>Space</kbd> plays or stops. <kbd>R</kbd> rolls. <kbd>←</kbd> <kbd>→</kbd> step through the chords. <kbd>Ctrl</kbd> <kbd>Z</kbd> puts the
-              last chords back.
-            </p>
           </div>
         </main>
       </div>
+      <p className="shortcuts">
+        <span><kbd>Space</kbd> Play or stop</span>
+        <span><kbd>R</kbd> Roll</span>
+        <span><kbd>←</kbd> <kbd>→</kbd> Preview</span>
+        <span><kbd>Ctrl</kbd> <kbd>Z</kbd> Undo</span>
+      </p>
     </>
   )
 }

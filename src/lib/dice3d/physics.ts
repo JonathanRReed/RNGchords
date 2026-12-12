@@ -5,7 +5,7 @@
  * will finish on top, and lets every knock be heard at the moment it happens.
  */
 
-import { Body, Box, ConvexPolyhedron, ContactMaterial, Material, Plane, Quaternion, Vec3 as CVec3, World } from 'cannon-es'
+import { Body, Box, ConvexPolyhedron, ContactMaterial, GSSolver, Material, Plane, Quaternion, SAPBroadphase, Vec3 as CVec3, World } from 'cannon-es'
 import type { TrayGeometry } from './layout'
 import { getPolyhedron, readFace, tiltFromFlat, type Quat, type Vec3 } from './polyhedra'
 
@@ -45,17 +45,27 @@ export interface ThrowResult {
 }
 
 const GRAVITY = 46
-const STEP = 1 / 120
+const STEP = 1 / 90
 const RECORD_EVERY = 2
 const MAX_SECONDS = 4.2
 const MAX_TRIES = 10
 const BUDGET_MS = 90
+const SOFT_BUDGET_MS = 35
 const FLAT_ENOUGH = 0.004
-/** Impacts softer than this are a die settling, not a knock worth hearing. */
 /** Further than this from its lane and a die reads as sitting in the wrong one. */
 const STRAY = 1.05
+/** Impacts softer than this are a die settling, not a knock worth hearing. */
 const QUIET = 1.1
 const LOUD = 16
+
+const DIE_MATERIAL = new Material('die')
+const TABLE_MATERIAL = new Material('table')
+const WALL_MATERIAL = new Material('wall')
+const DIE_TABLE_CONTACT = new ContactMaterial(DIE_MATERIAL, TABLE_MATERIAL, { friction: 0.42, restitution: 0.3 })
+const DIE_WALL_CONTACT = new ContactMaterial(DIE_MATERIAL, WALL_MATERIAL, { friction: 0.1, restitution: 0.45 })
+const DIE_DIE_CONTACT = new ContactMaterial(DIE_MATERIAL, DIE_MATERIAL, { friction: 0.2, restitution: 0.4 })
+const PLANE_SHAPE = new Plane()
+const UNIT_Z = new CVec3(0, 0, 1)
 
 /**
  * How a toss is aimed. `carry` is the share of the way to its lane a die
@@ -107,21 +117,22 @@ interface Attempt {
   result: ThrowResult
   /** How badly the dice ended: leaning, stacked, or far from their lanes. */
   fault: number
+  /** True when every thrown die landed flat, seated, and asleep near its lane. */
+  clean: boolean
 }
 
 function attempt(dice: ThrowDie[], tray: TrayGeometry, style: ThrowStyle, seed: number, towardViewer: Vec3): Attempt {
   const random = seededRandom(seed)
   const world = new World({ gravity: new CVec3(0, -GRAVITY, 0) })
-  const dieMaterial = new Material('die')
-  const tableMaterial = new Material('table')
-  const wallMaterial = new Material('wall')
+  world.broadphase = new SAPBroadphase(world)
+  ;(world.solver as GSSolver).iterations = 6
 
   world.allowSleep = true
-  world.addContactMaterial(new ContactMaterial(dieMaterial, tableMaterial, { friction: 0.42, restitution: 0.3 }))
-  world.addContactMaterial(new ContactMaterial(dieMaterial, wallMaterial, { friction: 0.1, restitution: 0.45 }))
-  world.addContactMaterial(new ContactMaterial(dieMaterial, dieMaterial, { friction: 0.2, restitution: 0.4 }))
+  world.addContactMaterial(DIE_TABLE_CONTACT)
+  world.addContactMaterial(DIE_WALL_CONTACT)
+  world.addContactMaterial(DIE_DIE_CONTACT)
 
-  const table = new Body({ mass: 0, shape: new Plane(), material: tableMaterial })
+  const table = new Body({ mass: 0, shape: PLANE_SHAPE, material: TABLE_MATERIAL })
   table.quaternion.setFromEuler(-Math.PI / 2, 0, 0)
   world.addBody(table)
 
@@ -129,10 +140,11 @@ function attempt(dice: ThrowDie[], tray: TrayGeometry, style: ThrowStyle, seed: 
   // The wall on the player's side goes up only once the dice have been thrown past it.
   let gate: Body | null = null
 
-  tray.walls.forEach((wall, index) => {
-    const body = new Body({ mass: 0, shape: new Plane(), material: wallMaterial })
+  for (let index = 0; index < tray.walls.length; index += 1) {
+    const wall = tray.walls[index]!
+    const body = new Body({ mass: 0, shape: PLANE_SHAPE, material: WALL_MATERIAL })
     body.position.set(wall.point[0], wall.point[1], wall.point[2])
-    body.quaternion.setFromVectors(new CVec3(0, 0, 1), new CVec3(wall.normal[0], wall.normal[1], wall.normal[2]))
+    body.quaternion.setFromVectors(UNIT_Z, new CVec3(wall.normal[0], wall.normal[1], wall.normal[2]))
     wallBodies.add(body)
 
     if (index === 0 && style === 'throw') {
@@ -140,18 +152,20 @@ function attempt(dice: ThrowDie[], tray: TrayGeometry, style: ThrowStyle, seed: 
     } else {
       world.addBody(body)
     }
-  })
+  }
 
   const impacts: Impact[] = []
   let clock = 0
+  const polyhedra = dice.map((die) => getPolyhedron(die.sides))
+  const reaches = polyhedra.map((polyhedron) => polyhedron.reach + 0.05)
 
   const bodies = dice.map((die, index) => {
-    const polyhedron = getPolyhedron(die.sides)
+    const polyhedron = polyhedra[index]!
     const slot = tray.slots[index] ?? [0, 0, 0]
     const body = new Body({
       mass: die.rest ? 0 : 1,
       shape: shapeFor(die.sides),
-      material: dieMaterial,
+      material: DIE_MATERIAL,
       linearDamping: 0.05,
       angularDamping: 0.05,
       sleepSpeedLimit: 0.25,
@@ -187,7 +201,7 @@ function attempt(dice: ThrowDie[], tray: TrayGeometry, style: ThrowStyle, seed: 
 
     body.addEventListener('collide', (event: { body: Body; contact: { getImpactVelocityAlongNormal(): number } }) => {
       const other = event.body
-      const againstDie = other.material === dieMaterial
+      const againstDie = other.material === DIE_MATERIAL
 
       // A pair of dice reports the same knock twice. Keep one.
       if (againstDie && other.id < body.id && other.mass > 0) {
@@ -237,8 +251,10 @@ function attempt(dice: ThrowDie[], tray: TrayGeometry, style: ThrowStyle, seed: 
   let frameCount = 0
 
   const record = () => {
-    bodies.forEach((body, index) => {
-      const at = (frameCount * dice.length + index) * 7
+    const base = frameCount * dice.length * 7
+    for (let index = 0; index < bodies.length; index += 1) {
+      const body = bodies[index]!
+      const at = base + index * 7
       frames[at] = body.position.x
       frames[at + 1] = body.position.y
       frames[at + 2] = body.position.z
@@ -246,7 +262,7 @@ function attempt(dice: ThrowDie[], tray: TrayGeometry, style: ThrowStyle, seed: 
       frames[at + 4] = body.quaternion.y
       frames[at + 5] = body.quaternion.z
       frames[at + 6] = body.quaternion.w
-    })
+    }
     frameCount += 1
   }
 
@@ -256,17 +272,37 @@ function attempt(dice: ThrowDie[], tray: TrayGeometry, style: ThrowStyle, seed: 
     world.step(STEP)
     clock = tick * STEP
 
-    if (gate && bodies.every((body, index) => body.position.z < (gate as Body).position.z - getPolyhedron(dice[index]!.sides).reach - 0.05)) {
-      world.addBody(gate)
-      gate = null
+    if (gate) {
+      const gateZ = gate.position.z
+      let allPast = true
+      for (let index = 0; index < bodies.length; index += 1) {
+        if (bodies[index]!.position.z >= gateZ - reaches[index]!) {
+          allPast = false
+          break
+        }
+      }
+      if (allPast) {
+        world.addBody(gate)
+        gate = null
+      }
     }
 
     if (tick % RECORD_EVERY === 0) {
       record()
     }
 
-    if (clock > 0.35 && bodies.every((body) => body.mass === 0 || body.sleepState === Body.SLEEPING)) {
-      break
+    if (clock > 0.35) {
+      let allAsleep = true
+      for (let index = 0; index < bodies.length; index += 1) {
+        const body = bodies[index]!
+        if (body.mass !== 0 && body.sleepState !== Body.SLEEPING) {
+          allAsleep = false
+          break
+        }
+      }
+      if (allAsleep) {
+        break
+      }
     }
   }
 
@@ -276,9 +312,10 @@ function attempt(dice: ThrowDie[], tray: TrayGeometry, style: ThrowStyle, seed: 
   }
 
   let fault = 0
+  let clean = true
 
   const finals = bodies.map((body, index) => {
-    const polyhedron = getPolyhedron(dice[index]!.sides)
+    const polyhedron = polyhedra[index]!
     const orientation: Quat = [body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w]
     const position: Vec3 = [body.position.x, body.position.y, body.position.z]
 
@@ -289,6 +326,10 @@ function attempt(dice: ThrowDie[], tray: TrayGeometry, style: ThrowStyle, seed: 
       const moving = body.sleepState === Body.SLEEPING ? 0 : 1
       const astray = Math.hypot(position[0] - slot[0], position[2] - slot[2])
 
+      if (leaning > FLAT_ENOUGH || lifted > 0.05 || moving > 0 || astray > 1.8) {
+        clean = false
+      }
+
       fault += (leaning > FLAT_ENOUGH ? 10 : 0) + (lifted > 0.05 ? 10 : 0) + moving * 5 + (astray > STRAY ? 3 + astray : astray * 0.2)
     }
 
@@ -297,6 +338,7 @@ function attempt(dice: ThrowDie[], tray: TrayGeometry, style: ThrowStyle, seed: 
 
   return {
     fault,
+    clean,
     result: {
       step: STEP * RECORD_EVERY,
       frameCount,
@@ -323,8 +365,10 @@ export function simulateThrow(dice: ThrowDie[], tray: TrayGeometry, style: Throw
       best = current
     }
 
+    const elapsed = performance.now() - started
+
     // Good enough, or out of time: the throw has to start while the click still feels live.
-    if (best.fault < 2.5 || performance.now() - started > BUDGET_MS) {
+    if (best.fault < 2.5 || (best.clean && elapsed > SOFT_BUDGET_MS) || elapsed > BUDGET_MS) {
       break
     }
   }
